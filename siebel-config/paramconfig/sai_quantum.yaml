@@ -179,9 +179,9 @@ sai_quantum:
           SessionTimeoutWarning: 60
           SessionTokenMaxAge: 2880
           SessionTokenTimeout: 900
-          SingleSignOn: false
-          TrustToken: ''
-          UserSpec: ''
+          SingleSignOn: true
+          TrustToken: 'Guest22__Aa'
+          UserSpec: 'SBL_REMOTE_USER'
         AvailableInSiebelMobile: false
         EAISOAPMaxRetry: 0
         EAISOAPNoSessInPref: false
@@ -206,9 +206,9 @@ sai_quantum:
           SessionTimeoutWarning: 60
           SessionTokenMaxAge: 2880
           SessionTokenTimeout: 900
-          SingleSignOn: false
+          SingleSignOn: true
           TrustToken: 'Guest22__Aa'
-          UserSpec: 'X-Siebel-User'
+          UserSpec: 'SBL_REMOTE_USER'
         AvailableInSiebelMobile: false
         EAISOAPMaxRetry: 0
         EAISOAPNoSessInPref: false
@@ -316,7 +316,7 @@ sai_quantum:
           SessionTokenTimeout: 900
           SingleSignOn: true
           TrustToken: 'Guest22__Aa'
-          UserSpec: 'X-Auth-Request-User'
+          UserSpec: 'SBL_REMOTE_USER'
         AvailableInSiebelMobile: false
         EAISOAPMaxRetry: 0
         EAISOAPNoSessInPref: false
