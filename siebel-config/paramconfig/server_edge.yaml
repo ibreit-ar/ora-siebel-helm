@@ -92,7 +92,12 @@ server_edge:
             CG_ALIAS: EAI
             CP_DISP_RUN_STATE: Online
             CT_ALIAS: EAIObjMgr
-          parameters: []
+          parameters:
+            - basic_params:
+              - PA_ALIAS: SecAdptMode
+                PA_VALUE: DBSSO
+              - PA_ALIAS: SecAdptName
+                PA_VALUE: DBSecAdptSSO
         EIM:
           definition:
             CC_ALIAS: EIM
