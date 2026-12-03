@@ -17,7 +17,12 @@ server_edge:
             CG_ALIAS: Communications
             CP_DISP_RUN_STATE: Not Online
             CT_ALIAS: AppObjMgr
-          parameters: []
+          parameters:
+            - basic_params:
+              - PA_ALIAS: SecAdptMode
+                PA_VALUE: DBSSO
+              - PA_ALIAS: SecAdptName
+                PA_VALUE: DBSecAdptSSO
         eEnergyOGCObjMgr_enu:
           definition:
             CC_ALIAS: eEnergyOGCObjMgr_enu
@@ -41,7 +46,12 @@ server_edge:
             CG_ALIAS: Communications
             CP_DISP_RUN_STATE: Online
             CT_ALIAS: AppObjMgr
-          parameters: []
+          parameters:
+            - basic_params:
+              - PA_ALIAS: SecAdptMode
+                PA_VALUE: DBSSO
+              - PA_ALIAS: SecAdptName
+                PA_VALUE: DBSecAdptSSO
         eCommunicationsObjMgrSSO_esn:
           definition:
             CC_ALIAS: eCommunicationsObjMgrSSO_esn
