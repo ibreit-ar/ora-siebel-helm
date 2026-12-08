@@ -46,7 +46,7 @@ sai_quantum:
           SessionTokenTimeout: 900
           SingleSignOn: false
           TrustToken: 'Guest22__Aa'
-          UserSpec: 'X-Siebel-User'
+          UserSpec: ''
         AvailableInSiebelMobile: false
         EAISOAPMaxRetry: 0
         EAISOAPNoSessInPref: false
@@ -270,87 +270,6 @@ sai_quantum:
         Language: enu
         Name: eenergy
         ObjectManager: eEnergyObjMgr_enu
-        StartCommand: ''
-        UseAnonPool: false
-      - AnonUserPool: 0
-        AppDisplayName: ''
-        AppDisplayOrder: 0
-        AppIcon: ''
-        AuthenticationProperties:
-          AnonPassword: Guest22__Aa
-          AnonUserName: GUESTCST
-          GuestSessionTimeout: 300
-          MaxTabs: 1
-          SessionTimeout: 900
-          SessionTimeoutWLCommand: UpdatePrefMsg
-          SessionTimeoutWLMethod: HeartBeat
-          SessionTimeoutWarning: 60
-          SessionTokenMaxAge: 2880
-          SessionTokenTimeout: 900
-          SingleSignOn: true
-          TrustToken: 'Guest22__Aa'
-          UserSpec: 'X-Siebel-User'
-        AvailableInSiebelMobile: false
-        EAISOAPMaxRetry: 0
-        EAISOAPNoSessInPref: false
-        EnableExtServiceOnly: false
-        Language: esn
-        Name: ecommunications_sso
-        ObjectManager: eCommunicationsObjMgrSSO_esn
-        StartCommand: ''
-        UseAnonPool: false
-      - AnonUserPool: 0
-        AppDisplayName: ''
-        AppDisplayOrder: 0
-        AppIcon: ''
-        AuthenticationProperties:
-          AnonPassword: Guest22__Aa
-          AnonUserName: GUESTCST
-          GuestSessionTimeout: 300
-          MaxTabs: 1
-          SessionTimeout: 900
-          SessionTimeoutWLCommand: UpdatePrefMsg
-          SessionTimeoutWLMethod: HeartBeat
-          SessionTimeoutWarning: 60
-          SessionTokenMaxAge: 2880
-          SessionTokenTimeout: 900
-          SingleSignOn: true
-          TrustToken: 'Guest22__Aa'
-          UserSpec: 'SBL_REMOTE_USER'
-        AvailableInSiebelMobile: false
-        EAISOAPMaxRetry: 0
-        EAISOAPNoSessInPref: false
-        EnableExtServiceOnly: false
-        Language: esn
-        Name: ecommunications_oidc
-        ObjectManager: eCommunicationsObjMgrSSO_esn
-        StartCommand: ''
-        UseAnonPool: false
-      - AnonUserPool: 0
-        AppDisplayName: ''
-        AppDisplayOrder: 0
-        AppIcon: ''
-        AuthenticationProperties:
-          AnonPassword: Guest22__Aa
-          AnonUserName: GUESTCST
-          GuestSessionTimeout: 300
-          MaxTabs: 1
-          SessionTimeout: 900
-          SessionTimeoutWLCommand: UpdatePrefMsg
-          SessionTimeoutWLMethod: HeartBeat
-          SessionTimeoutWarning: 60
-          SessionTokenMaxAge: 2880
-          SessionTokenTimeout: 900
-          SingleSignOn: false
-          TrustToken: 'Guest22__Aa'
-          UserSpec: ''
-        AvailableInSiebelMobile: false
-        EAISOAPMaxRetry: 0
-        EAISOAPNoSessInPref: false
-        EnableExtServiceOnly: true
-        Language: esn
-        Name: eai
-        ObjectManager: EAIObjMgrSSO_esn
         StartCommand: ''
         UseAnonPool: false
       ConnMgmt:
