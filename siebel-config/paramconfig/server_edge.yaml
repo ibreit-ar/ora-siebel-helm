@@ -57,7 +57,7 @@ server_edge:
             CC_ALIAS: eCommunicationsObjMgrSSO_esn
             CC_RUNMODE: Interactive
             CG_ALIAS: Communications
-            CP_DISP_RUN_STATE: Online
+            CP_DISP_RUN_STATE: Not Online
             CT_ALIAS: AppObjMgr
           parameters:
             - basic_params:
@@ -177,7 +177,7 @@ server_edge:
             CC_ALIAS: EAIObjMgrSSO_esn
             CC_RUNMODE: Interactive
             CG_ALIAS: EAI
-            CP_DISP_RUN_STATE: Online
+            CP_DISP_RUN_STATE: Not Online
             CT_ALIAS: EAIObjMgr
           parameters:
             - basic_params:
