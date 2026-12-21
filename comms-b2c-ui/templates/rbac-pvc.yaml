@@ -3,12 +3,14 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: {{ include "comms-b2c-ui.fullname" . }}-rbac
+  annotations:
+    helm.sh/resource-policy: keep
   labels:
     {{- include "comms-b2c-ui.labels" . | nindent 4 }}
 spec:
   storageClassName: {{ required "persistence.rbac.storageClassName is required when persistence.rbac.enabled is true" .Values.persistence.rbac.storageClassName | quote }}
   accessModes:
-    - ReadWriteOnce
+    {{- toYaml (required "persistence.rbac.accessModes is required when creating an RBAC claim" .Values.persistence.rbac.accessModes) | nindent 4 }}
   resources:
     requests:
       storage: {{ required "persistence.rbac.size is required when persistence.rbac.enabled is true" .Values.persistence.rbac.size | quote }}
