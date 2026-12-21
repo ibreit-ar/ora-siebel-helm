@@ -3,6 +3,37 @@
 {{- $imageTag := required "image.tag is required and must be immutable" .Values.image.tag }}
 {{- $generatedRbacPvcName := printf "%s-rbac" (include "comms-b2c-ui.fullname" .) }}
 {{- $rbacPvcName := default $generatedRbacPvcName .Values.persistence.rbac.existingClaim }}
+{{- $rbacSharedCache := .Values.persistence.rbac.sharedCache }}
+{{- $shared := .Values.persistence.shared }}
+{{- $sharedPvcName := default (printf "%s-shared" (include "comms-b2c-ui.fullname" .)) $shared.existingClaim }}
+{{- if and $shared.explicitOrderSubmission (not $shared.enabled) }}
+  {{- fail "explicitOrderSubmission requires shared RWX storage" }}
+{{- end }}
+{{- $mappingPath := .Values.persistence.rbac.mountPath }}
+{{- if and $rbacSharedCache (not (and .Values.persistence.rbac.enabled .Values.persistence.rbac.existingClaim .Values.coherence.address)) }}
+  {{- fail "persistence.rbac.sharedCache requires RBAC persistence, an existing RWX claim, and Coherence" }}
+{{- end }}
+{{- if $shared.enabled }}
+  {{- if and .Values.persistence.rbac.enabled (or (not $shared.existingClaim) (ne .Values.persistence.rbac.existingClaim $shared.existingClaim)) }}
+    {{- fail "persistence.shared and persistence.rbac must reference the same existing RWX claim when both are enabled" }}
+  {{- end }}
+  {{- $mappingPath = printf "%s/rbac" (required "persistence.shared.mountPath is required when enabled" $shared.mountPath) }}
+{{- end }}
+{{- $reservedEnvNames := list "BFF_SUBMISSION_JOURNAL_FILE" "APP_VERSION" "SIEBEL_CONFIG_PATH" "CUSTOMER_CONFIG_PATH" "KEYSTORE_PATH" "AUTHORIZATION_VIEW_PAGE_MAPPING_FILE" "AUTHORIZATION_NON_SIEBEL_ACCESS_MAPPING_FILE" "BFF_SHARED_RBAC_MAPPINGS" }}
+{{- if .Values.outboundTruststore.existingSecret }}
+  {{- $reservedEnvNames = append $reservedEnvNames "OUTBOUND_TRUSTSTORE_PATH" }}
+{{- end }}
+{{- if .Values.coherence.address }}
+  {{- $reservedEnvNames = concat $reservedEnvNames (list "BFF_COHERENCE_ADDRESS" "BFF_COHERENCE_CA_CERT" "BFF_COHERENCE_CLIENT_CERT" "BFF_COHERENCE_CLIENT_KEY") }}
+{{- end }}
+{{- if $shared.enabled }}
+{{- $reservedEnvNames = concat $reservedEnvNames (list "BFF_WORKFLOW_STORE_FILE" "BFF_SHARED_WORKFLOW_STORE") }}
+{{- end }}
+{{- range .Values.extraEnv }}
+{{- if has .name $reservedEnvNames }}
+{{- fail (printf "extraEnv must not override chart-owned environment variable %s" .name) }}
+{{- end }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -15,8 +46,8 @@ spec:
     matchLabels:
       {{- include "comms-b2c-ui.selectorLabels" . | nindent 6 }}
   strategy:
-    type: {{ .Values.deployment.strategy.type | default "RollingUpdate" }}
-    {{- if eq (.Values.deployment.strategy.type | default "RollingUpdate") "RollingUpdate" }}
+    type: {{ .Values.deployment.strategy.type | default "Recreate" }}
+    {{- if eq (.Values.deployment.strategy.type | default "Recreate") "RollingUpdate" }}
     rollingUpdate:
       maxUnavailable: 0
       maxSurge: 1
@@ -34,12 +65,19 @@ spec:
       serviceAccountName: {{ include "comms-b2c-ui.serviceAccountName" . }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
-      {{- if .Values.persistence.rbac.enabled }}
+      {{- if $shared.enabled }}
+        fsGroup: {{ $shared.fsGroup }}
+        fsGroupChangePolicy: OnRootMismatch
+      {{- else if .Values.persistence.rbac.enabled }}
         fsGroup: {{ .Values.persistence.rbac.fsGroup }}
         fsGroupChangePolicy: OnRootMismatch
       {{- end }}
       {{- with .Values.image.pullSecrets }}
       imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.hostAliases }}
+      hostAliases:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       containers:
@@ -53,17 +91,50 @@ spec:
               containerPort: {{ .Values.service.targetPort }}
               protocol: TCP
           env:
+            - name: APP_VERSION
+              value: {{ default $imageTag .Values.appVersion | quote }}
             - name: SIEBEL_CONFIG_PATH
               value: /home/commsb2cui/app/config/siebel.config.json
             - name: CUSTOMER_CONFIG_PATH
               value: /home/commsb2cui/app/config/customer.config.json
             - name: KEYSTORE_PATH
               value: {{ .Values.keystore.mountPath | quote }}
-            {{- if .Values.persistence.rbac.enabled }}
+            {{- if .Values.outboundTruststore.existingSecret }}
+            - name: OUTBOUND_TRUSTSTORE_PATH
+              value: {{ required "outboundTruststore.mountPath is required when a Secret is set" .Values.outboundTruststore.mountPath | quote }}
+            {{- end }}
+            {{- if .Values.coherence.address }}
+            - name: BFF_COHERENCE_ADDRESS
+              value: {{ .Values.coherence.address | quote }}
+            - name: BFF_COHERENCE_CA_CERT
+              value: /var/run/comms-coherence/ca.crt
+            - name: BFF_COHERENCE_CLIENT_CERT
+              value: /var/run/comms-coherence/tls.crt
+            - name: BFF_COHERENCE_CLIENT_KEY
+              value: /var/run/comms-coherence/tls.key
+            {{- end }}
+            {{- if or $shared.enabled .Values.persistence.rbac.enabled }}
             - name: AUTHORIZATION_VIEW_PAGE_MAPPING_FILE
-              value: {{ printf "%s/%s" .Values.persistence.rbac.mountPath "authorization-view-page-mappings.json" | quote }}
+              value: {{ printf "%s/authorization-view-page-mappings.json" $mappingPath | quote }}
             - name: AUTHORIZATION_NON_SIEBEL_ACCESS_MAPPING_FILE
-              value: {{ printf "%s/%s" .Values.persistence.rbac.mountPath "non-siebel-access-mappings.json" | quote }}
+              value: {{ printf "%s/non-siebel-access-mappings.json" $mappingPath | quote }}
+            {{- end }}
+            {{- if $rbacSharedCache }}
+            - name: BFF_SHARED_RBAC_MAPPINGS
+              value: "true"
+            {{- end }}
+            {{- if $shared.enabled }}
+            {{- if $shared.explicitOrderSubmission }}
+            - name: BFF_SUBMISSION_JOURNAL_FILE
+              value: {{ printf "%s/workflows/explicit-submissions.json" $shared.mountPath | quote }}
+            {{- end }}
+            - name: BFF_WORKFLOW_STORE_FILE
+              value: {{ printf "%s/workflows/workflow-store.json" $shared.mountPath | quote }}
+            - name: BFF_SHARED_WORKFLOW_STORE
+              value: "true"
+            {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
             {{- end }}
           startupProbe:
             httpGet:
@@ -95,6 +166,11 @@ spec:
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
           volumeMounts:
+            {{- if .Values.coherence.address }}
+            - name: coherence-client-tls
+              mountPath: /var/run/comms-coherence
+              readOnly: true
+            {{- end }}
             - name: runtime-config
               mountPath: /home/commsb2cui/app/.env.local
               subPath: .env.local
@@ -117,11 +193,23 @@ spec:
               subPath: {{ required "keystore.key is required when keystore.existingSecret is set" .Values.keystore.key | quote }}
               readOnly: true
             {{- end }}
-            {{- if .Values.persistence.rbac.enabled }}
-            - name: rbac-data
-              mountPath: {{ .Values.persistence.rbac.mountPath | quote }}
+            {{- if .Values.outboundTruststore.existingSecret }}
+            - name: outbound-truststore
+              mountPath: {{ .Values.outboundTruststore.mountPath | quote }}
+              subPath: {{ required "outboundTruststore.key is required when a Secret is set" .Values.outboundTruststore.key | quote }}
+              readOnly: true
             {{- end }}
-      {{- if .Values.persistence.rbac.enabled }}
+            {{- if $shared.enabled }}
+            - name: shared-data
+              mountPath: {{ $shared.mountPath | quote }}
+            {{- else if .Values.persistence.rbac.enabled }}
+            - name: rbac-data
+              mountPath: {{ $mappingPath | quote }}
+              {{- if $rbacSharedCache }}
+              subPath: rbac
+              {{- end }}
+            {{- end }}
+      {{- if or $shared.enabled .Values.persistence.rbac.enabled }}
       initContainers:
         - name: seed-rbac-data
           image: "{{ $imageRepository }}:{{ $imageTag }}"
@@ -129,19 +217,53 @@ spec:
           command: ["/bin/sh", "-ec"]
           args:
             - |
+              {{- if $shared.enabled }}
+              mkdir -p {{ printf "%s/rbac" $shared.mountPath | quote }} {{ printf "%s/workflows" $shared.mountPath | quote }}
+              {{- end }}
               for mapping_file in authorization-view-page-mappings.json non-siebel-access-mappings.json; do
-                target_file="{{ .Values.persistence.rbac.mountPath }}/${mapping_file}"
+                target_file={{ $mappingPath | quote }}/"${mapping_file}"
                 if [ ! -e "${target_file}" ]; then
+                  {{- if or $shared.enabled $rbacSharedCache }}
+                  (
+                    seed_file=$(mktemp "${target_file}.seed.XXXXXX")
+                    trap 'rm -f "$seed_file"' EXIT
+                    cp "/home/commsb2cui/app/apps/bff/data/rbac/${mapping_file}" "$seed_file"
+                    if ! ln "$seed_file" "$target_file"; then
+                      test -f "$target_file"
+                    fi
+                  )
+                  {{- else }}
                   cp "/home/commsb2cui/app/apps/bff/data/rbac/${mapping_file}" "${target_file}"
+                  {{- end }}
                 fi
               done
           securityContext:
             {{- toYaml .Values.containerSecurityContext | nindent 12 }}
           volumeMounts:
+            {{- if $shared.enabled }}
+            - name: shared-data
+              mountPath: {{ $shared.mountPath | quote }}
+            {{- else }}
             - name: rbac-data
-              mountPath: {{ .Values.persistence.rbac.mountPath | quote }}
+              mountPath: {{ $mappingPath | quote }}
+              {{- if $rbacSharedCache }}
+              subPath: rbac
+              {{- end }}
+            {{- end }}
       {{- end }}
       volumes:
+        {{- if .Values.coherence.address }}
+        - name: coherence-client-tls
+          secret:
+            secretName: {{ required "coherence.existingTlsSecret is required when coherence.address is set" .Values.coherence.existingTlsSecret | quote }}
+            items:
+              - key: ca.crt
+                path: ca.crt
+              - key: tls.crt
+                path: tls.crt
+              - key: tls.key
+                path: tls.key
+        {{- end }}
         - name: runtime-config
           secret:
             secretName: {{ $runtimeSecret }}
@@ -162,11 +284,33 @@ spec:
               - key: {{ required "keystore.key is required when keystore.existingSecret is set" .Values.keystore.key | quote }}
                 path: {{ required "keystore.key is required when keystore.existingSecret is set" .Values.keystore.key | quote }}
         {{- end }}
-        {{- if .Values.persistence.rbac.enabled }}
+        {{- if .Values.outboundTruststore.existingSecret }}
+        - name: outbound-truststore
+          secret:
+            secretName: {{ .Values.outboundTruststore.existingSecret | quote }}
+            items:
+              - key: {{ .Values.outboundTruststore.key | quote }}
+                path: {{ .Values.outboundTruststore.key | quote }}
+        {{- end }}
+        {{- if $shared.enabled }}
+        - name: shared-data
+          persistentVolumeClaim:
+            claimName: {{ $sharedPvcName }}
+        {{- else if .Values.persistence.rbac.enabled }}
         - name: rbac-data
           persistentVolumeClaim:
             claimName: {{ $rbacPvcName }}
         {{- end }}
+      {{- if .Values.podSpread.enabled }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          nodeTaintsPolicy: Honor
+          labelSelector:
+            matchLabels:
+              {{- include "comms-b2c-ui.selectorLabels" . | nindent 14 }}
+      {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

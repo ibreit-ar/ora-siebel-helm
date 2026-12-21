@@ -1,13 +1,24 @@
-# Supply an immutable GHCR tag through the environment HelmRelease.
+# Supply an immutable OCIR tag through an environment-specific values file.
 image:
   repository: ""
   tag: ""
   pullPolicy: IfNotPresent
   pullSecrets: []
 
-# The BFF has in-memory durable state. Keep one replica until shared state is
-# introduced and validated.
+# APP_VERSION is exposed by the BFF for runtime identification. When empty,
+# the immutable image tag is used. An environment overlay may set a shorter
+# release version when that is the established operational convention.
+appVersion: ""
+
+# Keep one replica until shared RBAC and workflow writes are ready.
 replicaCount: 1
+
+# Enable the shared authentication store by supplying the private Coherence
+# gRPC Service address and an existing mTLS Secret in the release namespace.
+# The Secret supplies ca.crt, tls.crt and tls.key.
+coherence:
+  address: ""
+  existingTlsSecret: ""
 
 serviceAccount:
   create: true
@@ -16,6 +27,16 @@ serviceAccount:
   automountServiceAccountToken: false
 
 podAnnotations: {}
+
+# Optional /etc/hosts entries for environment-owned dependencies that cannot
+# be resolved through cluster DNS. Prefer DNS and verify each address before
+# deployment; stale IP addresses will break downstream connectivity.
+hostAliases: []
+
+# Optional non-secret environment variables. Runtime credentials and customer
+# configuration belong in runtime.existingSecret, never in this list.
+# Do not repeat chart-owned runtime, truststore, Coherence, or persistence settings here.
+extraEnv: []
 
 podSecurityContext:
   seccompProfile:
@@ -31,28 +52,61 @@ containerSecurityContext:
   runAsGroup: 1000
 
 service:
+  # Environment-neutral, internal-only baseline. Select NodePort, an
+  # OKE-managed Load Balancer, or an OKE-managed Network Load Balancer with
+  # the corresponding explicit *.example.yaml values file.
   type: ClusterIP
   port: 443
   targetPort: 4173
   annotations: {}
 
-# This Secret must exist in the target namespace. Required keys are .env.local,
-# siebel.config.json, customer.config.json, and auth.config.json.
+# This Secret must already exist in the release namespace. Required keys are
+# .env.local, siebel.config.json, customer.config.json, and auth.config.json.
 runtime:
   existingSecret: ""
 
-# The image keystore is used by default. Set existingSecret only for a
-# customer-supplied PKCS#12 keystore.
+# The image keystore is used by default. Set existingSecret only when a
+# customer supplies a PKCS#12 keystore. That Secret is mounted read-only over
+# mountPath and must contain the configured key.
 keystore:
   existingSecret: ""
   key: keystore.p12
   mountPath: /home/commsb2cui/app/keystore.p12
 
+# Optional outbound PKCS#12 truststore for downstream HTTPS, following the SCM
+# Comms chart. Its password stays in the existing runtime Secret.
+outboundTruststore:
+  existingSecret: ""
+  key: outbound-truststore.p12
+  mountPath: /home/commsb2cui/app/outbound-truststore.p12
+
+# RBAC mapping files are writable application configuration. When enabled, the
+# chart creates a dedicated ReadWriteOnce claim unless existingClaim names a
+# customer-managed claim. Opt into sharedCache for several replicas using an
+# existing RWX claim with a writable rbac/ directory and Coherence.
+# The chart seeds the claim from the image only when the mapping files are
+# absent, preserving changes made through the Access Control admin APIs.
 persistence:
+  # One RWX claim for the rbac/ and workflows/ directories. Use an existing
+  # claim or supply a storage class that provisions ReadWriteMany volumes.
+  # Shared workflow writes use advisory file locks. Use a RWX storage provider
+  # that supports cross-node flock and atomic rename (such as NFSv4).
+  shared:
+    # Enable after journal initialization and reconciliation of previous submissions.
+    explicitOrderSubmission: false
+    enabled: false
+    existingClaim: ""
+    storageClassName: ""
+    size: 10Gi
+    mountPath: /home/commsb2cui/app/.runtime/shared
+    fsGroup: 1000
   rbac:
     enabled: false
     existingClaim: ""
+    sharedCache: false
     storageClassName: oci-bv
+    accessModes:
+      - ReadWriteOnce
     size: 50Gi
     mountPath: /home/commsb2cui/app/.runtime/rbac
     fsGroup: 1000
@@ -82,10 +136,14 @@ probes:
     timeoutSeconds: 3
     failureThreshold: 3
 
+# Prefer different worker nodes without blocking scheduling when one is down.
+podSpread:
+  enabled: false
+
 nodeSelector: {}
 tolerations: []
 affinity: {}
 
 deployment:
   strategy:
-    type: RollingUpdate
+    type: Recreate

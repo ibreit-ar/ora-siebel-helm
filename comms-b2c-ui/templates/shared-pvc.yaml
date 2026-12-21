@@ -1,0 +1,17 @@
+{{- with .Values.persistence.shared }}
+{{- if and .enabled (not .existingClaim) }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ printf "%s-shared" (include "comms-b2c-ui.fullname" $) }}
+  labels:
+    {{- include "comms-b2c-ui.labels" $ | nindent 4 }}
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: {{ required "persistence.shared.storageClassName is required when creating the shared claim" .storageClassName | quote }}
+  resources:
+    requests:
+      storage: {{ required "persistence.shared.size is required when creating the shared claim" .size | quote }}
+{{- end }}
+{{- end }}
