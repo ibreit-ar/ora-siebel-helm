@@ -4,12 +4,13 @@
 
 image:  # @schema additionalProperties: false
   # -- Traefik image host registry
-  registry: phx.ocir.io
+  registry_prefix: idvw9hrofahp/siebel_repo
+  registry: "iad.ocir.io"
   # -- Traefik image repository
-  repository: siebeldev/cm/traefik
+  repository: "cm/traefik"
   # -- defaults to appVersion. It's used for version checking, even prefixed with experimental- or latest-.
   # When a digest is required, `versionOverride` can be used to set the version.
-  tag: v3.6.15
+  tag: "v3.7.18"
   # -- Traefik image pull policy
   pullPolicy: Always
 
@@ -1481,3 +1482,16 @@ offering_version: ""  # @schema type:[string, null]
 
 # -- Allow the Helm chart to be used as optional subchart.
 enabled: true  # @schema type:boolean; const:true
+
+observabilityAuth:
+  labels: {}
+  prometheus:
+    enabled: false
+    secretName: siebel-prometheus-basic-auth
+    middlewareName: siebel-prometheus-basic-auth
+    users: ''
+  opensearchDashboard:
+    enabled: false
+    secretName: siebel-opensearch-basic-auth
+    middlewareName: siebel-opensearch-basic-auth
+    users: ''

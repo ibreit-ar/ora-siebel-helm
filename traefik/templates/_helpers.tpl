@@ -31,7 +31,11 @@ Create the chart image name.
 {{- printf "%s/%s:%s" .Values.global.azure.images.proxy.registry .Values.global.azure.images.proxy.image .Values.global.azure.images.proxy.tag }}
  {{- end -}}
 {{- else -}}
+ {{- if .Values.image.registry_prefix -}}
+{{- printf "%s/%s/%s:%s" .Values.image.registry .Values.image.registry_prefix .Values.image.repository (.Values.image.tag | default .Chart.AppVersion) }}
+ {{- else -}}
 {{- printf "%s/%s:%s" .Values.image.registry .Values.image.repository (.Values.image.tag | default .Chart.AppVersion) }}
+ {{- end -}}
 {{- end -}}
 {{- end -}}
 

@@ -1,0 +1,15 @@
+{{- if and .Values.observabilityAuth.opensearchDashboard.enabled .Values.observabilityAuth.opensearchDashboard.users }}
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ .Values.observabilityAuth.opensearchDashboard.middlewareName }}
+  namespace: {{ template "traefik.namespace" . }}
+  labels:
+    {{- include "traefik.labels" . | nindent 4 }}
+    {{- with .Values.observabilityAuth.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  basicAuth:
+    secret: {{ .Values.observabilityAuth.opensearchDashboard.secretName }}
+{{- end }}

@@ -250,6 +250,28 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].imagePullPolicy
           value: Always
+  - it: should include registry prefix in image name
+    set:
+      image:
+        registry: registry.example.com
+        registry_prefix: tenant/scm
+        repository: cm/traefik
+        tag: v3.6.15
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: registry.example.com/tenant/scm/cm/traefik:v3.6.15
+  - it: should omit empty registry prefix from image name
+    set:
+      image:
+        registry: registry.example.com
+        registry_prefix: ""
+        repository: cm/traefik
+        tag: v3.6.15
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: registry.example.com/cm/traefik:v3.6.15
   - it: should have no imagePullSecrets
     asserts:
       - isNull:

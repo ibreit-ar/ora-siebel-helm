@@ -67,6 +67,7 @@
       {{- with .Values.deployment.runtimeClassName }}
       runtimeClassName: {{ . }}
       {{- end }}
+      enableServiceLinks: false
       containers:
       - image: {{ template "traefik.image-name" . }}
         imagePullPolicy: {{ .Values.image.pullPolicy }}

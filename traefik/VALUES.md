@@ -83,6 +83,15 @@ Kubernetes: `>=1.25.0-0`
 | experimental.otlpLogs | bool | `false` | Enable OTLP logging experimental feature. |
 | experimental.plugins | object | `{}` | Enable experimental plugins |
 | extraObjects | list | `[]` | Extra objects to deploy (value evaluated as a template)  In some cases, it can avoid the need for additional, extended or adhoc deployments. See #595 for more details and traefik/tests/values/extra.yaml for example. |
+| observabilityAuth.labels | object | `{}` | Additional labels for observability BasicAuth resources. |
+| observabilityAuth.opensearchDashboard.enabled | bool | `false` | Create OpenSearch Dashboard BasicAuth Secret and Middleware resources. |
+| observabilityAuth.opensearchDashboard.middlewareName | string | `"siebel-opensearch-basic-auth"` | OpenSearch Dashboard BasicAuth Middleware name. |
+| observabilityAuth.opensearchDashboard.secretName | string | `"siebel-opensearch-basic-auth"` | OpenSearch Dashboard BasicAuth Secret name. |
+| observabilityAuth.opensearchDashboard.users | string | `""` | OpenSearch Dashboard htpasswd users content. |
+| observabilityAuth.prometheus.enabled | bool | `false` | Create Prometheus BasicAuth Secret and Middleware resources. |
+| observabilityAuth.prometheus.middlewareName | string | `"siebel-prometheus-basic-auth"` | Prometheus BasicAuth Middleware name. |
+| observabilityAuth.prometheus.secretName | string | `"siebel-prometheus-basic-auth"` | Prometheus BasicAuth Secret name. |
+| observabilityAuth.prometheus.users | string | `""` | Prometheus htpasswd users content. |
 | fullnameOverride | string | `""` | Overrides the resource name for templates (i.e deployment, service, etc..) |
 | gateway.annotations | object | `{}` | Additional gateway annotations (e.g. for cert-manager.io/issuer) |
 | gateway.defaultScope | string | `nil` | Configure this Gateway as a [Default Gateway](https://kubernetes.io/blog/2025/11/06/gateway-api-v1-4/#introducing-default-gateways) by setting the `defaultScope` field (e.g. `All` or `Namespace`). |
@@ -192,6 +201,7 @@ Kubernetes: `>=1.25.0-0`
 | hub.tracing.additionalTraceHeaders.traceContext.traceState | string | `""` | Name of the header that will contain the tracestate copy. |
 | image.pullPolicy | string | `"IfNotPresent"` | Traefik image pull policy |
 | image.registry | string | `"docker.io"` | Traefik image host registry |
+| image.registry_prefix | string | `"siebeldev"` | Optional path prefix within the Traefik image registry |
 | image.repository | string | `"traefik"` | Traefik image repository |
 | image.tag | string | `nil` | defaults to appVersion. It's used for version checking, even prefixed with experimental- or latest-. When a digest is required, `versionOverride` can be used to set the version. |
 | ingressClass.enabled | bool | `true` | Create a default IngressClass for Traefik |

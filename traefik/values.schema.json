@@ -315,6 +315,61 @@
             "description": "Extra objects to deploy (value evaluated as a template)  In some cases, it can avoid the need for additional, extended or adhoc deployments. See #595 for more details and traefik/tests/values/extra.yaml for example.",
             "type": "array"
         },
+        "observabilityAuth": {
+            "description": "Observability public ingress BasicAuth resources.",
+            "type": "object",
+            "properties": {
+                "labels": {
+                    "description": "Additional labels for observability BasicAuth resources.",
+                    "type": "object"
+                },
+                "prometheus": {
+                    "type": "object",
+                    "properties": {
+                        "enabled": {
+                            "description": "Create Prometheus BasicAuth Secret and Middleware resources.",
+                            "type": "boolean"
+                        },
+                        "secretName": {
+                            "description": "Prometheus BasicAuth Secret name.",
+                            "type": "string"
+                        },
+                        "middlewareName": {
+                            "description": "Prometheus BasicAuth Middleware name.",
+                            "type": "string"
+                        },
+                        "users": {
+                            "description": "Prometheus htpasswd users content.",
+                            "type": "string"
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "opensearchDashboard": {
+                    "type": "object",
+                    "properties": {
+                        "enabled": {
+                            "description": "Create OpenSearch Dashboard BasicAuth Secret and Middleware resources.",
+                            "type": "boolean"
+                        },
+                        "secretName": {
+                            "description": "OpenSearch Dashboard BasicAuth Secret name.",
+                            "type": "string"
+                        },
+                        "middlewareName": {
+                            "description": "OpenSearch Dashboard BasicAuth Middleware name.",
+                            "type": "string"
+                        },
+                        "users": {
+                            "description": "OpenSearch Dashboard htpasswd users content.",
+                            "type": "string"
+                        }
+                    },
+                    "additionalProperties": false
+                }
+            },
+            "additionalProperties": false
+        },
         "fullnameOverride": {
             "description": "Overrides the resource name for templates (i.e deployment, service, etc..)",
             "type": "string"
@@ -1006,6 +1061,10 @@
                 },
                 "registry": {
                     "description": "Traefik image host registry",
+                    "type": "string"
+                },
+                "registry_prefix": {
+                    "description": "Optional path prefix within the Traefik image registry",
                     "type": "string"
                 },
                 "repository": {
