@@ -1,0 +1,11 @@
+{{- if .Values.rbac.create }}
+kind: Role
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  name: {{ include "metacontroller.fullname" . }}
+  namespace: {{ include "metacontroller.namespace" . }}
+  labels:
+    {{- include "metacontroller.labels" . | nindent 4 }}
+rules:
+  {{- toYaml .Values.role.rules | nindent 2 }}
+{{- end}}

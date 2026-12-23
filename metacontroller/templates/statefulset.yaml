@@ -19,6 +19,7 @@ spec:
       {{- end }}
       labels:
         {{- include "metacontroller.selectorLabels" . | nindent 8 }}
+        oracle.siebel.namespace-envid: {{ .Values.namespaceEnvid | quote }}
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
@@ -27,6 +28,7 @@ spec:
       serviceAccountName: {{ include "metacontroller.serviceAccountName" . }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      enableServiceLinks: false
       containers:
         - name: {{ .Chart.Name }}
           securityContext:
@@ -48,6 +50,9 @@ spec:
           - {{ .Values.command | default "/usr/bin/metacontroller" }}
           args:
             {{- toYaml .Values.commandArgs | nindent 12 }}
+            {{- with .Values.targetLabelSelector }}
+            - {{ printf "--target-label-selector=%s" . | quote }}
+            {{- end }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
           volumeMounts:
