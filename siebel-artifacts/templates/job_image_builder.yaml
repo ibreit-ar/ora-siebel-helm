@@ -15,10 +15,13 @@ spec:
   backoffLimit: 0
   template:
     metadata:
+      labels: {{- include "siebel.labels" . | nindent 8 }}
+        app.kubernetes.io/component: image-builder-job
       annotations:
         io.kubernetes.cri-o.Devices: /dev/fuse
     spec:
       serviceAccountName: {{ .Values.serviceAccountName | default "image-builder-sa" }}
+      enableServiceLinks: false
       containers:
         - image: {{ template "siebel.customImageBuilderImage" . }}
           name: image-builder
@@ -50,11 +53,13 @@ spec:
                  configMapKeyRef:
                    name: siebel-common-config
                    key: GIT_USER
+            {{- if ne (.Values.git.git_protocol_type | default "http") "ssh" }}
             - name: GIT_ACCESS_TOKEN
               valueFrom:
                  secretKeyRef:
                    name: siebel-secrets
                    key: GIT_ACCESS_TOKEN
+            {{- end }}
             - name: GIT_HELMCHART_URL
               valueFrom:
                  configMapKeyRef:
@@ -91,6 +96,9 @@ spec:
             - name: ssh-config
               mountPath: "/home/opc/ssh_config"
               subPath: ssh_config
+            - name: ssh-config
+              mountPath: "/home/opc/known_hosts"
+              subPath: known_hosts
           {{- end }}
           resources:
             limits:
