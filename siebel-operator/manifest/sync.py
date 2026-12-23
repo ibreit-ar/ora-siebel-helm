@@ -19,6 +19,9 @@ CHANGE LOG:
     Sandeep        01-Jan-2023   Adding Page Documentation
     Samarth        06-Nov-2024   Fixed bug for comp group enablement for server where CG_ENABLE_STATE is enabled ,CG_DISP_ENABLE_STATE is       
                                  disabled and CA_SRVR_ENABLED will be blank
+    Adithiyan      13-Jun-2026   Read controller TLS key passphrase from projected Secret file
+    Samarth        18-Aug-2026   Avoid duplicate YAML parsing when reading ConfigMaps
+    Girish Kumar   23-Sep-2026   Disable file logging and reduce controller log level
 
 """
 
@@ -35,7 +38,6 @@ from shutil import copyfile
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from ssl import PROTOCOL_TLS_SERVER, SSLContext
 import logging
-import logging.handlers
 
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning) # NOQA
 
@@ -43,20 +45,20 @@ namespace = ''
 
 cert_path = '/certs/ca.cert.pem'
 k8s_cert_path = '/var/run/secrets/kubernetes.io/serviceaccount/ca.crt'
+controller_tls_password_file_path = os.getenv(
+    "SIEBEL_CONTROLLER_TLS_PASSWORD_FILE",
+    "/run/secrets/siebel-pki/keystore-password"
+)
+service_account_token_path = '/var/run/secrets/kubernetes.io/serviceaccount/token'
+k8s_restart_target_pattern = re.compile(r'^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$')
 
 
 class Logger:
     def __init__(self):
         self.log_format = f"%(asctime)s - [%(levelname)s] - %(name)s - (%(filename)s)." \
                           f"%(funcName)s(%(lineno)d) - %(message)s"
-        self.log_level = os.getenv("LogLevel", "DEBUG")
-        self.log_location = os.getenv("LogLocation", "/home/siebel/incremental_changes.log")
-
-    def get_file_handler(self):
-        file_handler = logging.handlers.RotatingFileHandler(self.log_location, maxBytes=10485760)
-        file_handler.setLevel(self.log_level)
-        file_handler.setFormatter(logging.Formatter(self.log_format))
-        return file_handler
+        # Default to ERROR; deployments can override this with the LogLevel environment variable.
+        self.log_level = os.getenv("LogLevel", "ERROR")
 
     def get_stream_handler(self):
         stream_handler = logging.StreamHandler()
@@ -68,12 +70,44 @@ class Logger:
         logging.Formatter.converter = time.gmtime
         logger_obj = logging.getLogger(name)
         logger_obj.setLevel(self.log_level)
-        logger_obj.addHandler(self.get_file_handler())
         logger_obj.addHandler(self.get_stream_handler())
         return logger_obj
 
 
 logger = Logger().get_logger(__name__)
+
+
+def get_controller_tls_password():
+    try:
+        with open(controller_tls_password_file_path, "r", encoding="utf-8") as password_file:
+            password = password_file.read().strip()
+    except FileNotFoundError as e:
+        logger.error("Controller TLS password file not found: %s", controller_tls_password_file_path)
+        raise e
+
+    if not password:
+        raise ValueError("Controller TLS password file is empty: {}".format(controller_tls_password_file_path))
+
+    return password
+def read_service_account_token():
+    """
+    Read the Kubernetes service account token.
+    @return: service account token
+    """
+    with open(service_account_token_path, 'r') as token_file:
+        return token_file.read().strip()
+
+
+def validate_k8s_restart_target(name):
+    """
+    Validate Kubernetes deployment restart target names.
+    @param name: deployment name to validate
+    @return: validated deployment name
+    """
+    if not isinstance(name, str) or not k8s_restart_target_pattern.fullmatch(name):
+        logger.error(f"Invalid Kubernetes restart target name: {name}")
+        raise ValueError(f"Invalid Kubernetes restart target name: {name}")
+    return name
 
 
 class BearerAuth(requests.auth.AuthBase):
@@ -545,9 +579,11 @@ class IncrementalChanges:
         def handle_named_subsystem():
             ns = yaml_dict["named_subsystem"]
             for ns_name, ns_data in ns.items():
+                ns_base = f"{base_url}/enterprises/enterprise_name/namedsubsystems/{ns_name}"
+                ns_data["url"] = ns_base
                 assign_param_block_urls(
                     ns_data.get("parameters"),
-                    f"{base_url}/enterprises/enterprise_name/namedsubsystems/{ns_name}/parameters"
+                    f"{ns_base}/parameters"
                 )
 
         # 7. sai_quantum.yaml
@@ -616,8 +652,12 @@ class IncrementalChanges:
         @return: stdout - raw output PIPE
         """
         try:
-            command = "kubectl get sts {} -n {} ".format(sts_name, namespace) + "-o=jsonpath='{.status.replicas}'"
-            response = subprocess.check_output(command, shell=True, encoding='utf8').strip()
+            sts_name = validate_k8s_restart_target(sts_name)
+            pod_namespace = validate_k8s_restart_target(namespace)
+            response = subprocess.check_output(
+                ["kubectl", "get", "sts", sts_name, "-n", pod_namespace, "-o=jsonpath={.status.replicas}"],
+                encoding='utf8'
+            ).strip()
             return response
         except Exception as e:
             logger.error(f"get_replicas : Error {e}")
@@ -630,11 +670,21 @@ class IncrementalChanges:
         @param server_namespace: namespace of the server
         @return: None
         """
+        server_name = validate_k8s_restart_target(server_name)
+        server_namespace = validate_k8s_restart_target(server_namespace)
         logger.info(f"Restarting server {server_name}\n")
-        command = 'kubectl exec {} -n {} -- bash -c "source /home/siebel/.bash_profile;stop_server all;start_server all"'.format(server_name, server_namespace)
         response = subprocess.Popen(
-            command,
-            shell=True,
+            [
+                "kubectl",
+                "exec",
+                server_name,
+                "-n",
+                server_namespace,
+                "--",
+                "bash",
+                "-c",
+                "source /home/siebel/.bash_profile;stop_server all;start_server all"
+            ],
             encoding='utf8',
             stdin=None,
             stdout=subprocess.PIPE,
@@ -1184,24 +1234,34 @@ class IncrementalChanges:
                     self.restart_dict["enterprise"]["siebserver"] = {}
                     for i in range(replicas):
                         if sts_name == "siebms":
-                            server_name = "siebms"
+                            siebel_server_name = "siebms"
+                            pod_name = "siebms"
                         else:
-                            server_name = sts_name + "-" + str(i)
+                            siebel_server_name = sts_name + str(i)
+                            pod_name = sts_name + "-" + str(i)
 
-                        self.restart_dict["enterprise"]["siebserver"].update({server_name: {}})
+                        self.restart_dict["enterprise"]["siebserver"].update(
+                            {siebel_server_name: {"pod_name": pod_name}}
+                        )
                 else:
                     cached_server_dict = self.parse_yaml_string(cached_yaml)
 
                     if parent_node in server_dict:
                         for i in range(replicas):
                             if sts_name == "siebms":
-                                server_name = "siebms"
+                                siebel_server_name = "siebms"
+                                pod_name = "siebms"
                             else:
-                                server_name = sts_name + "-" + str(i)
+                                siebel_server_name = sts_name + str(i)
+                                pod_name = sts_name + "-" + str(i)
 
-                            if server_name not in self.restart_dict["enterprise"]["siebserver"]:
-                                self.restart_dict["enterprise"]["siebserver"][server_name] = {}
-                                self.restart_dict["enterprise"]["siebserver"][server_name]["url"] = self.base_url + "/enterprises/" + self.enterprise_name + "/servers/" + server_name
+                            if siebel_server_name not in self.restart_dict["enterprise"]["siebserver"]:
+                                self.restart_dict["enterprise"]["siebserver"][siebel_server_name] = {
+                                    "pod_name": pod_name
+                                }
+                                self.restart_dict["enterprise"]["siebserver"][siebel_server_name]["url"] = self.base_url + "/enterprises/" + self.enterprise_name + "/servers/" + siebel_server_name
+
+                            server_name = siebel_server_name
 
                             if "parameters" in server_dict[parent_node]:
                                 parameter_dict = server_dict[parent_node]["parameters"]
@@ -1778,7 +1838,7 @@ class IncrementalChanges:
             logger.info(f"Enterprise Flag is True : Restart all sieb servers\n\n")
             for server_key_name, value in data["enterprise"]['siebserver'].items():
                 logger.info(f"\n\nServer_name : {server_key_name}")
-                self.restart_server(server_key_name, namespace)
+                self.restart_server(value["pod_name"], namespace)
         else:
 
             if "siebserver" in data["enterprise"]:
@@ -1910,7 +1970,7 @@ class IncrementalChanges:
                                                 break
 
                     if server_restart:
-                        self.restart_server(server_name, namespace)
+                        self.restart_server(value["pod_name"], namespace)
 
     def scs_restart_algorithm(self):
         """
@@ -2005,40 +2065,41 @@ class IncrementalChanges:
                                             for (k3, v3) in item.items():
                                                 if k3 != "url":
                                                     if v3:
-                                                        self.comp_restart_list.add(k2.replace("_", "-").lower())
+                                                        comp_name = validate_k8s_restart_target(k2.replace("_", "-").lower())
+                                                        self.comp_restart_list.add(comp_name)
                                                         pass
 
         logger.debug(f"scs_full_restart flag :{self.scs_full_restart}\n")
 
         if self.scs_full_restart:
 
-            command = "kubectl -n {} get deploy -o=name".format(namespace)
-            response = subprocess.Popen(
-                command,
-                shell=True,
-                encoding='utf8',
-                stdin=None,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE
+            response = subprocess.check_output(
+                ["kubectl", "-n", namespace, "get", "deploy", "-o=name"],
+                encoding='utf8'
             )
-            deployments = response.stdout.readlines()
+            deployments = response.splitlines()
             logger.info("Restarting all SCS deployments\n")
             for i in deployments:
-                deploy_name = i.replace("deployment.apps/", "").strip()
+                deploy_name = validate_k8s_restart_target(i.split("/", 1)[-1].strip())
 
                 if deploy_name == "siebcfg" or deploy_name == "siebdb" or deploy_name == "siebel-controller" or deploy_name == "ingress-nginx-controller":
                     pass
                 else:
                     logger.info(f"Restarting deployment {deploy_name}\n")
-                    command = "kubectl -n {} rollout restart deploy/{}".format(namespace, deploy_name)
-                    response = subprocess.check_output(command, shell=True, encoding='utf8').strip()
+                    response = subprocess.check_output(
+                        ["kubectl", "-n", namespace, "rollout", "restart", f"deploy/{deploy_name}"],
+                        encoding='utf8'
+                    ).strip()
                     logger.debug(response)
 
         else:
             for comp in self.comp_restart_list:
+                comp = validate_k8s_restart_target(comp)
                 logger.info(f"Restarting component {comp}")
-                command = "kubectl -n {} rollout restart deploy/{}".format(namespace, comp)
-                response = subprocess.check_output(command, shell=True, encoding='utf8').strip()
+                response = subprocess.check_output(
+                    ["kubectl", "-n", namespace, "rollout", "restart", f"deploy/{comp}"],
+                    encoding='utf8'
+                ).strip()
                 logger.debug(response)
 
 
@@ -2057,13 +2118,7 @@ class Controller(BaseHTTPRequestHandler):
         """
         self.headers = {'accept': 'application/json', 'Content-Type': 'application/json'}
         api_server = "https://kubernetes.default.svc"
-        token = subprocess.Popen(
-            'cat /var/run/secrets/kubernetes.io/serviceaccount/token',
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            shell=True
-        )
-        token = token.communicate()[0].decode("utf-8")
+        token = read_service_account_token()
         url = api_server + "/api/v1/namespaces/{}/configmaps/{}".format(name_space, name)
 
         logger.debug(f"Cached cm name : {name}\n")
@@ -2174,13 +2229,7 @@ class Controller(BaseHTTPRequestHandler):
         @return: None
         """
         api_server = "https://kubernetes.default.svc"
-        token = subprocess.Popen(
-            'cat /var/run/secrets/kubernetes.io/serviceaccount/token',
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            shell=True
-        )
-        token = token.communicate()[0].decode("utf-8")
+        token = read_service_account_token()
         logger.debug("\n\nget_all_config_maps\n")
         for item_key, value in data.items():
             if item_key == "aiprofile.json":
@@ -2198,12 +2247,6 @@ class Controller(BaseHTTPRequestHandler):
             logger.debug('request url - {}'.format(url))
             if response.status_code == 200:
                 parsed_yaml = yaml.safe_load(response.text)
-                try:
-                    parsed_yaml = yaml.safe_load(parsed_yaml)
-                except Exception as e:
-                    logger.error('error while parsing yaml file')
-                    logger.error(str(e))
-                    pass
 
                 config_data = parsed_yaml["data"]
                 k, v = list(config_data.items())[0]
@@ -2336,7 +2379,7 @@ class Controller(BaseHTTPRequestHandler):
 
 port = os.getenv("Port", "1025")
 ssl_context = SSLContext(PROTOCOL_TLS_SERVER)
-ssl_context.load_cert_chain("/certs/tls.crt", "/certs/tls.key", "siebel")
+ssl_context.load_cert_chain("/certs/tls.crt", "/certs/tls.key", get_controller_tls_password())
 server = HTTPServer(("0.0.0.0", int(port)), Controller)
 server.socket = ssl_context.wrap_socket(server.socket, server_side=True)
 server.serve_forever()

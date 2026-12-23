@@ -2,7 +2,7 @@
 apiVersion: metacontroller.k8s.io/v1alpha1
 kind: CompositeController
 metadata:
-  name: siebel-controller
+  name: siebel-siebel-controller
 spec:
   generateSelector: true
   parentResource:
@@ -39,15 +39,16 @@ spec:
     spec:
       imagePullSecrets:
           - name: ocirsecret
-      serviceAccountName: get-and-create-configmaps
+      serviceAccountName: siebel-controller-sa
       automountServiceAccountToken: false
+      enableServiceLinks: false
       containers:
       - name: controller
-        image: siebel-operator-base:CM_26.6.0
+        image: siebel-operator-base:CM_26.12.0
         command: ["/bin/bash","-c","python /hooks/sync.py"]
         env:
-        - name: LogLocation
-          value: "/home/siebel/incremental_changes.log"
+        - name: LogLevel
+          value: "ERROR"
         - name: Port
           value: "1025"
         volumeMounts:
@@ -62,6 +63,9 @@ spec:
         - name: siebel-controller-tls
           mountPath: /certs/tls.key
           subPath: tls.key
+        - name: siebel-pki-passphrase
+          mountPath: /run/secrets/siebel-pki
+          readOnly: true
         - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
           name: kube-api-access
           readOnly: true
@@ -69,6 +73,12 @@ spec:
       - name: siebel-controller-tls
         secret:
           secretName: siebel-controller-tls
+      - name: siebel-pki-passphrase
+        secret:
+          secretName: siebel-pki-passphrase
+          items:
+          - key: keystore-password
+            path: keystore-password
       - name: hooks
         configMap:
           name: siebel-controller
