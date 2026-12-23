@@ -5,7 +5,7 @@ image:
   registry: phx.ocir.io
   repository: siebeldev/cm/metacontroller
   pullPolicy: Always
-  tag: "v4.12.2"
+  tag: "CM_26.12.0"
 imagePullSecrets:
   - name: ocirsecret
 nameOverride: ""
@@ -60,6 +60,12 @@ commandArgs:
   - --cache-flush-interval=30m
   - --health-probe-bind-address=:8081
 
+# Restricts this Metacontroller instance to CompositeControllers that match this
+# Kubernetes label selector. Comma-separated requirements are ANDed; use an
+# `in (...)` requirement to match one of several values for the same label.
+# Leave empty to retain the chart's existing behavior.
+targetLabelSelector: ""
+
 probes:
   port: 8081
 
@@ -70,11 +76,103 @@ clusterRole:
   aggregationRule: {}
   rules:
   - apiGroups:
-      - "*"
+      - apiextensions.k8s.io
     resources:
-      - "*"
+      - customresourcedefinitions
     verbs:
-      - "*"
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - ""
+    resources:
+      - configmaps
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - ""
+    resources:
+      - events
+    verbs:
+      - create
+      - patch
+      - update
+  - apiGroups:
+      - metacontroller.k8s.io
+    resources:
+      - compositecontrollers
+      - decoratorcontrollers
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - metacontroller.k8s.io
+    resources:
+      - compositecontrollers/status
+      - compositecontrollers/finalizers
+      - decoratorcontrollers/status
+      - decoratorcontrollers/finalizers
+    verbs:
+      - get
+      - patch
+      - update
+  - apiGroups:
+      - metacontroller.k8s.io
+    resources:
+      - controllerrevisions
+    verbs:
+      - create
+      - delete
+      - deletecollection
+      - get
+      - list
+      - patch
+      - update
+      - watch
+  - apiGroups:
+      - metacontroller.k8s.io
+    resources:
+      - controllerrevisions/status
+      - controllerrevisions/finalizers
+    verbs:
+      - get
+      - patch
+      - update
+  - apiGroups:
+      - siebel.metacontroller.io
+    resources:
+      - monitors
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - siebel.metacontroller.io
+    resources:
+      - monitors/status
+      - monitors/finalizers
+    verbs:
+      - get
+      - patch
+      - update
+
+role:
+  rules:
+  - apiGroups:
+      - ""
+    resources:
+      - configmaps
+    verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
 
 replicas: 1
 
