@@ -1,28 +1,35 @@
+# Optional NFS protocol token. Quote versions; omitted/empty/null keeps negotiation.
+# One value applies to all NFS PVs owned by this chart.
+nfsVersion: ""
+
 # Default values for siebel.
 # This is a YAML-formatted file.
 # Declare variables to be passed into your templates.
 
 image:
   siebel:
-    registry: phx.ocir.io
+    registry: "phx.ocir.io"
     repository: siebeldev/cm/siebel
-    tag: "26.6-full"
+    tag: "26.12-full"
     imagePullPolicy: IfNotPresent
   busybox:
-    registry: phx.ocir.io
+    registry: "phx.ocir.io"
     repository: siebeldev/cm/base-builder
-    tag: CM_26.3.0
+    tag: CM_26.12.0
     imagePullPolicy: Always
   dbutils:
-    registry: phx.ocir.io
+    registry: "phx.ocir.io"
     repository: siebeldev/cm/dbutils
-    tag: CM_26.3.0
+    tag: CM_26.12.0
     imagePullPolicy: Always
   utils:
-    registry: phx.ocir.io
+    registry: "phx.ocir.io"
     repository: siebeldev/cm/utils
-    tag: CM_26.3.0
+    tag: CM_26.12.0
     imagePullPolicy: Always
+
+networkPolicy:
+  enabled: true
 
 # Storage Information
 storage:
@@ -219,9 +226,9 @@ ldap:
 logging:
   enableLogging: false
   image:
-    registry: phx.ocir.io
+    registry: "phx.ocir.io"
     repository: siebeldev/cm/fluentd-collector
-    tag: v1.18.0.2
+    tag: v1.19.3
     imagePullPolicy: Always
   aggregatorInfo:
     portNo: 24224
@@ -262,6 +269,6 @@ securityContext:
   runAsUser: 1000
   fsGroup: 1000
 
-namespaceEnvid: siebel-4mlxnp
+namespaceEnvid: "siebel-4mlxnp"
 
 enableFixMount: true

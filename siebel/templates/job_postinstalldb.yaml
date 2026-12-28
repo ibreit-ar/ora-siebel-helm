@@ -15,8 +15,12 @@ metadata:
 spec:
   backoffLimit: 0
   template:
+    metadata:
+      labels: {{- include "siebel.labels" . | nindent 8 }}
+        app.kubernetes.io/component: postinstalldb-job
     spec:
       serviceAccountName: list-svc-sa
+      enableServiceLinks: false
       containers:
         - image: {{ template "siebel.image" . }}
           name: ses

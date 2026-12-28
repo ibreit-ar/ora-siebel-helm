@@ -122,6 +122,7 @@ spec:
       {{- if $affinity }}
       affinity: {{ $affinity | toYaml | nindent 8 }}
       {{- end }}
+      enableServiceLinks: false
       containers:
         - image: {{ template "siebel.image" $root }}
           imagePullPolicy: {{ $root.Values.image.siebel.imagePullPolicy | default "Always" }}
@@ -205,6 +206,10 @@ spec:
             readOnly: true
           env:
           {{- $defaults := list
+            (dict "name" "changeCertPasswords" "value" "CHANGE")
+            (dict "name" "ksPassword" "valueFrom" (dict "secretKeyRef" (dict "name" "siebel-pki-passphrase" "key" "keystore-password")))
+            (dict "name" "clientKsPassword" "valueFrom" (dict "secretKeyRef" (dict "name" "siebel-pki-passphrase" "key" "client-keystore-password")))
+            (dict "name" "tsPassword" "valueFrom" (dict "secretKeyRef" (dict "name" "siebel-pki-passphrase" "key" "truststore-password")))
             (dict "name" "SBL_HEAP_OPTS" "value" "-Xms500m -Xmx4G")
             (dict "name" "TNS_ADMIN" "value" "/tnsadmin")
             (dict "name" "Language" "value" "enu")
@@ -351,20 +356,23 @@ spec:
           - name: keystore
             mountPath: /tmp/keystore_client.jks
             subPath: keystore_client.jks
+          - name: siebel-pki-passphrase
+            mountPath: /run/secrets/siebel-pki
+            readOnly: true
           command: ["/bin/sh"]
           args:
             - -c
             - >
-              PASSWORD=siebel;
+              CLIENT_KEYSTORE_PASSWORD="$(cat /run/secrets/siebel-pki/client-keystore-password)";
               JRE_HOME=$(readlink -f /usr/bin/java | sed "s:bin/java::");
-              ${JRE_HOME}/bin/keytool -importkeystore -srckeystore /tmp/keystore_client.jks  -destkeystore /tmp/siebelclientkeystore.p12 -srcstoretype JKS -deststoretype PKCS12 -deststorepass ${PASSWORD} -new ${PASSWORD} -srcstorepass ${PASSWORD};
+              ${JRE_HOME}/bin/keytool -importkeystore -srckeystore /tmp/keystore_client.jks  -destkeystore /tmp/siebelclientkeystore.p12 -srcstoretype JKS -deststoretype PKCS12 -deststorepass ${CLIENT_KEYSTORE_PASSWORD} -new ${CLIENT_KEYSTORE_PASSWORD} -srcstorepass ${CLIENT_KEYSTORE_PASSWORD};
               echo \"Running Curl\";
               i=0;
               end={{ $root.Values.cgw.replicas | int }};
                while [ "$i" -lt "$end" ]; do
                 depstatusCode=0;
                 while [[ $depstatusCode -ne 200 && $depstatusCode -ne 401 ]]; do
-                  depstatusCode=$(curl -ks -o /dev/null -w '%{http_code}'  --cert-type P12 --cert /tmp/siebelclientkeystore.p12:$PASSWORD https://siebelcgw-$i.siebel-cgw.{{ $root.Release.Namespace }}.svc.cluster.local:4430/siebel/v1.0/cloudgateway/heartbeat);
+                  depstatusCode=$(curl -ks -o /dev/null -w '%{http_code}'  --cert-type P12 --cert /tmp/siebelclientkeystore.p12:$CLIENT_KEYSTORE_PASSWORD https://siebelcgw-$i.siebel-cgw.{{ $root.Release.Namespace }}.svc.cluster.local:4430/siebel/v1.0/cloudgateway/heartbeat);
                   echo \"depstatusCode = \" $depstatusCode;
                   sleep 10;
                 done
@@ -413,6 +421,17 @@ spec:
           secret:
             defaultMode: 420
             secretName: keystore
+        - name: siebel-pki-passphrase
+          secret:
+            defaultMode: 420
+            secretName: siebel-pki-passphrase
+            items:
+            - key: keystore-password
+              path: keystore-password
+            - key: client-keystore-password
+              path: client-keystore-password
+            - key: truststore-password
+              path: truststore-password
         {{- if $root.Values.ldap.enable_ssl }}
         - name: ldap-wallet
           secret:

@@ -14,6 +14,10 @@ spec:
   - ReadWriteMany
   mountOptions:
   - nosuid
+  - resvport
+  {{- with $.Values.nfsVersion }}
+  - {{ printf "nfsvers=%s" (. | toString) | quote }}
+  {{- end }}
   nfs:
     server: {{ .Values.migration_storage.nfsServer | quote }}
     path: {{ .Values.migration_storage.nfsPath | quote }}
