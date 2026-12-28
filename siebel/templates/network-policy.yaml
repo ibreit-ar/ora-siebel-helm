@@ -1,0 +1,55 @@
+{{- if .Values.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: siebel-workload-ingress
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "siebel.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "siebel.name" . }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values:
+                  - {{ include "siebel.name" . }}
+                  - siebel-gateway
+        - podSelector:
+            matchLabels:
+              app: siebel-metric-exporter
+      ports:
+        - protocol: TCP
+          port: 4430
+        - protocol: TCP
+          port: 2321
+        - protocol: TCP
+          port: 40400
+        - protocol: TCP
+          port: 50000
+        - protocol: TCP
+          port: 50001
+        - protocol: TCP
+          port: 49150
+          endPort: 49252
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - protocol: TCP
+          port: 4430
+    - from:
+        - podSelector:
+            matchLabels:
+              app: prometheus-server
+      ports:
+        - protocol: TCP
+          port: 8088
+{{- end }}
