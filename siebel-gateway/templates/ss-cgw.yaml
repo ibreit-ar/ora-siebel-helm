@@ -61,6 +61,7 @@ spec:
       {{- if .Values.cgw.affinity }}
       affinity: {{ .Values.cgw.affinity | toYaml | nindent 8 }}
       {{- end }}
+      enableServiceLinks: false
       containers:
         - image: {{ template "siebel.image" . }}
           imagePullPolicy: {{ .Values.image.siebel.imagePullPolicy | default "Always" }}
@@ -121,6 +122,10 @@ spec:
           {{- end }}
           env:
           {{- $defaults := list
+            (dict "name" "changeCertPasswords" "value" "CHANGE")
+            (dict "name" "ksPassword" "valueFrom" (dict "secretKeyRef" (dict "name" "siebel-pki-passphrase" "key" "keystore-password")))
+            (dict "name" "clientKsPassword" "valueFrom" (dict "secretKeyRef" (dict "name" "siebel-pki-passphrase" "key" "client-keystore-password")))
+            (dict "name" "tsPassword" "valueFrom" (dict "secretKeyRef" (dict "name" "siebel-pki-passphrase" "key" "truststore-password")))
             (dict "name" "SBL_HEAP_OPTS" "value" "-Xms500m -Xmx4G")
             (dict "name" "TNS_ADMIN" "value" "/tnsadmin")
           }}

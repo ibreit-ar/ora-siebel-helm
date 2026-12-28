@@ -6,13 +6,16 @@ image:
   siebel:
     registry: phx.ocir.io
     repository: siebeldev/cm/siebel
-    tag: "26.6-full"
+    tag: "26.12-full"
     imagePullPolicy: IfNotPresent
   busybox:
     registry: phx.ocir.io
     repository: siebeldev/cm/base-builder
-    tag: CM_26.3.0
+    tag: CM_26.12.0
     imagePullPolicy: Always
+
+networkPolicy:
+  enabled: true
 
 #Storage Information
 storage:
@@ -26,6 +29,10 @@ ca:
 
 smc:
   nodePort: 30156
+  service:
+    type: NodePort
+    labels: {}
+    annotations: {}
   # to add node/pod affinity
   affinity: {}
   # env variables to the smc pod can be overridden by defining the envlist like below:
@@ -148,7 +155,7 @@ logging:
   image:
     registry: phx.ocir.io
     repository: siebeldev/cm/fluentd-collector
-    tag: v1.18.0.2
+    tag: v1.19.3
     imagePullPolicy: Always
   aggregatorInfo:
     portNo: 24224
@@ -170,4 +177,4 @@ securityContext:
   runAsUser: 1000
   fsGroup: 1000
 
-namespaceEnvid: siebel-4mlxnp
+namespaceEnvid: "siebel-4mlxnp"
