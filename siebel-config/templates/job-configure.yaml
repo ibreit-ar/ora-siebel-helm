@@ -15,12 +15,16 @@ metadata:
 spec:
   backoffLimit: 0
   template:
+    metadata:
+      labels: {{- include "siebel.labels" . | nindent 8 }}
+        app.kubernetes.io/component: configure-job
     spec:
       securityContext:
         runAsUser: {{ .Values.securityContext.runAsUser }}
         runAsGroup: {{ .Values.securityContext.runAsGroup }}
         fsGroup: {{ .Values.securityContext.fsGroup }}
       serviceAccountName: list-svc-sa
+      enableServiceLinks: false
       containers:
         - image: {{ template "configure.image" . }}
           name: configure-siebel
@@ -30,10 +34,15 @@ spec:
               value: "INFO"
             - name: LogLocation
               value: /output/config_operator.log
+            - name: SIEBEL_CA_BUNDLE
+              value: /etc/siebel/ca.cert.pem
           volumeMounts:
             - name: persist-storage
               mountPath: /output
               subPath: {{ .Release.Namespace | upper }}/CONFIG
+            - name: siebel-ca
+              mountPath: /etc/siebel
+              readOnly: true
             {{- $files := .Files }}
             {{- $root := . -}}
             {{- range $key, $value := .Files }}
@@ -107,17 +116,20 @@ spec:
           - name: keystore
             mountPath: /tmp/keystore_client.jks
             subPath: keystore_client.jks
+          - name: siebel-pki-passphrase
+            mountPath: /run/secrets/siebel-pki
+            readOnly: true
           command: ["/bin/sh"]
           args:
             - -c
             - >
-              PASSWORD=siebel;
+              CLIENT_KEYSTORE_PASSWORD="$(cat /run/secrets/siebel-pki/client-keystore-password)";
               JRE_HOME=$(readlink -f /usr/bin/java | sed "s:bin/java::");
-              ${JRE_HOME}/bin/keytool -importkeystore -srckeystore /tmp/keystore_client.jks  -destkeystore /tmp/siebelclientkeystore.p12 -srcstoretype JKS -deststoretype PKCS12 -deststorepass ${PASSWORD} -new ${PASSWORD} -srcstorepass ${PASSWORD};
+              ${JRE_HOME}/bin/keytool -importkeystore -srckeystore /tmp/keystore_client.jks  -destkeystore /tmp/siebelclientkeystore.p12 -srcstoretype JKS -deststoretype PKCS12 -deststorepass ${CLIENT_KEYSTORE_PASSWORD} -new ${CLIENT_KEYSTORE_PASSWORD} -srcstorepass ${CLIENT_KEYSTORE_PASSWORD};
               echo \"Running Curl\";
               depstatusCode=0;
               while [ $depstatusCode -ne 200 ]; do
-                depstatusCode=$(curl -ks -o /dev/null -w '%{http_code}' --cert-type P12 --cert /tmp/siebelclientkeystore.p12:$PASSWORD https://smc-0.smc.{{ .Release.Namespace }}.svc.cluster.local:4430/siebel/smc/index.html);
+                depstatusCode=$(curl -ks -o /dev/null -w '%{http_code}' --cert-type P12 --cert /tmp/siebelclientkeystore.p12:$CLIENT_KEYSTORE_PASSWORD https://smc-0.smc.{{ .Release.Namespace }}.svc.cluster.local:4430/siebel/smc/index.html);
                 echo \"depstatusCode = \" $depstatusCode;
                 sleep 10;
               done
@@ -127,20 +139,23 @@ spec:
           - name: keystore
             mountPath: /tmp/keystore_client.jks
             subPath: keystore_client.jks
+          - name: siebel-pki-passphrase
+            mountPath: /run/secrets/siebel-pki
+            readOnly: true
           command: ["/bin/sh"]
           args:
             - -c
             - >
-              PASSWORD=siebel;
+              CLIENT_KEYSTORE_PASSWORD="$(cat /run/secrets/siebel-pki/client-keystore-password)";
               JRE_HOME=$(readlink -f /usr/bin/java | sed "s:bin/java::");
-              ${JRE_HOME}/bin/keytool -importkeystore -srckeystore /tmp/keystore_client.jks  -destkeystore /tmp/siebelclientkeystore.p12 -srcstoretype JKS -deststoretype PKCS12 -deststorepass ${PASSWORD} -new ${PASSWORD} -srcstorepass ${PASSWORD};
+              ${JRE_HOME}/bin/keytool -importkeystore -srckeystore /tmp/keystore_client.jks  -destkeystore /tmp/siebelclientkeystore.p12 -srcstoretype JKS -deststoretype PKCS12 -deststorepass ${CLIENT_KEYSTORE_PASSWORD} -new ${CLIENT_KEYSTORE_PASSWORD} -srcstorepass ${CLIENT_KEYSTORE_PASSWORD};
               echo \"Running Curl\";
               i=0;
               end={{ .Values.cgw.replicas | int }};
                while [ "$i" -lt "$end" ]; do
                 depstatusCode=0;
                 while [[ $depstatusCode -ne 200 && $depstatusCode -ne 401 ]]; do
-                  depstatusCode=$(curl -ks -o /dev/null -w '%{http_code}'  --cert-type P12 --cert /tmp/siebelclientkeystore.p12:$PASSWORD https://siebelcgw-$i.siebel-cgw.{{ .Release.Namespace }}.svc.cluster.local:4430/siebel/v1.0/cloudgateway/heartbeat);
+                  depstatusCode=$(curl -ks -o /dev/null -w '%{http_code}'  --cert-type P12 --cert /tmp/siebelclientkeystore.p12:$CLIENT_KEYSTORE_PASSWORD https://siebelcgw-$i.siebel-cgw.{{ .Release.Namespace }}.svc.cluster.local:4430/siebel/v1.0/cloudgateway/heartbeat);
                   echo \"depstatusCode = \" $depstatusCode;
                   sleep 10;
                 done
@@ -153,6 +168,24 @@ spec:
           secret:
             defaultMode: 420
             secretName: keystore
+        - name: siebel-pki-passphrase
+          secret:
+            defaultMode: 420
+            secretName: siebel-pki-passphrase
+            items:
+            - key: keystore-password
+              path: keystore-password
+            - key: client-keystore-password
+              path: client-keystore-password
+            - key: truststore-password
+              path: truststore-password
+        - name: siebel-ca
+          secret:
+            defaultMode: 420
+            secretName: keystore
+            items:
+              - key: ca.cert.pem
+                path: ca.cert.pem
         - name: persist-storage
           persistentVolumeClaim:
             claimName: fsspvc-persist
