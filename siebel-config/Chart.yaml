@@ -2,5 +2,5 @@ apiVersion: v2
 name: siebel-config
 description: Siebel CRM helm chart for deploying GA architecture
 type: application
-version: 0.1.16
+version: 0.1.17
 appVersion: '26.12'
