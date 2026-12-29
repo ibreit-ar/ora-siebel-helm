@@ -42,8 +42,13 @@ spec:
           - name: siebel-certs
             mountPath: /openintv2Installer/openint-deploy/target/{{ .Values.siebelCerts.siebel_truststore_file_name }}
             subPath: siebeltruststore.jks
-        {{- if .Values.coherence.enable }}
         env:
+          - name: SECURE_CONFIG_AES_MASTER_PWD
+            valueFrom:
+              secretKeyRef:
+                name: openint-secure-config
+                key: SECURE_CONFIG_AES_MASTER_PWD
+        {{- if .Values.coherence.enable }}
           - name: COHERENCE_WKA
             value: {{ .Values.coherence.clusterWKA }}
           - name: COHERENCE_CLUSTER
