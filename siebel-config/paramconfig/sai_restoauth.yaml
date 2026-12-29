@@ -1,0 +1,74 @@
+sai_restoauth:
+  profiles:
+  - ConfigParam:
+      Applications: []
+      ConnMgmt:
+        CACertFileName: ''
+        CertFileName: ''
+        KeyFileName: ''
+        KeyFilePassword: ''
+        PeerAuth: false
+        PeerCertValidation: false
+      DAV:
+        LogProperties:
+          LogLevel: ERROR
+      EAI:
+        LogProperties:
+          LogLevel: ERROR
+      RESTInBound:
+        Baseuri: https://150.136.93.227/siebel-api/v1.0/
+        LogProperties:
+          LogLevel: ERROR
+        MaxConnections: 20
+        ObjectManager: eaiobjmgr_enu
+        RESTAuthenticationProperties:
+          AnonPassword: Guest22__Aa
+          AnonUserName: GUESTCST
+          AuthenticationType: OAuth
+          ClientId: '35dcb3008fff4eb093a28b6524e0e147'
+          ClientSecret: 'idcscs-c4c5c110-d472-4e63-93dc-b09b1effc7bc'
+          OAuthEndPoint: 'https://idcs-3d129057fdf94349a1161fbd8e0d03bc.identity.oraclecloud.com:443/oauth2/v1/introspect'
+          SessKeepAlive: 120
+          TrustToken: Guest22__Aa
+          UserSpec: ''
+          ValidateCertificate: false
+        RESTResourceParamList: []
+      RESTInBoundResource: []
+      RESTOutBound:
+        LogProperties:
+          LogLevel: ERROR
+      SOAPOutBound:
+        LogProperties:
+          LogLevel: ERROR
+      UI:
+        LogProperties:
+          LogLevel: ERROR
+      defaults:
+        AuthenticationProperties:
+          AnonPassword: Guest22__Aa
+          AnonUserName: GUESTCST
+          GuestSessionTimeout: 300
+          MaxTabs: 1
+          SessionTimeout: 900
+          SessionTimeoutWLCommand: UpdatePrefMsg
+          SessionTimeoutWLMethod: HeartBeat
+          SessionTimeoutWarning: 60
+          SessionTokenMaxAge: 2880
+          SessionTokenTimeout: 900
+          SingleSignOn: false
+          TrustToken: ''
+          UserSpec: ''
+        DoCompression: false
+        EnableFQDN: false
+        FQDN: ''
+      swe:
+        AllowStats: true
+        Language: ENU
+        MaxQueryStringLength: -1
+        SeedFile: ''
+        SessionMonitor: false
+    Profile:
+      AccessPermission: ReadWrite
+      LastUpdated: 2021/12/21 11:14:54
+      ProfileName: ai_rest_oauth
+  replicas: 1
