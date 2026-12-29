@@ -45,7 +45,7 @@ spec:
             {{- toYaml .Values.resources | nindent 12 }}
           env:
             - name: BASE_IMAGE
-              value: {{ printf "%s/%s/cm/siebel-operator-base:CM_26.3.0" .Values.registry.source.registry_url (default "" .Values.registry.source.registry_prefix) | replace "//" "/" }}
+              value: {{ printf "%s/%s/cm/siebel-operator-base:CM_26.12.0" .Values.registry.source.registry_url (default "" .Values.registry.source.registry_prefix) | replace "//" "/" }}
             - name: WKA_ENDPOINT
               value: {{ .Values.coherence.wkaEndpoint }}
             - name: COHERENCE_CLUSTER
