@@ -161,6 +161,37 @@ component_definitions:
           PA_VALUE: Product Detail Key Features View
       - hidden_params: []
       - advanced_params: []
+  EAIObjMgrSSO_enu:
+    definition:
+      CC_ALIAS: EAIObjMgrSSO_enu
+      CC_NAME: EAI Object Manager (SSO ENU)
+      CG_ALIAS: EAI
+      CT_ALIAS: EAIObjMgr
+      CC_RUNMODE: Interactive
+    parameters:
+    - basic_params:
+      - PA_ALIAS: Lang
+        PA_VALUE: ENU
+      - PA_ALIAS: LocaleCode
+        PA_VALUE: ENU
+      - PA_ALIAS: MaxTasks
+        PA_VALUE: '20'
+      - PA_ALIAS: AllowAnonUsers
+        PA_VALUE: 'True'
+      - PA_ALIAS: ActuateServerEnabled
+        PA_VALUE: 'False'
+      - PA_ALIAS: ActuateReportCastLang
+        PA_VALUE: ENU
+      - PA_ALIAS: CFGApplicationName
+        PA_VALUE: Siebel Sales Enterprise
+      - PA_ALIAS: CFGApplicationSplashText
+        PA_VALUE: Siebel Sales
+      - PA_ALIAS: CFGApplicationTitle
+        PA_VALUE: Siebel Sales
+      - PA_ALIAS: CFGComponentName
+        PA_VALUE: None
+    - hidden_params: []
+    - advanced_params: []
   EAIObjMgrSSO_esn:
     definition:
       CC_ALIAS: EAIObjMgrSSO_esn
