@@ -45,7 +45,7 @@ sai_quantum:
           SessionTokenMaxAge: 2880
           SessionTokenTimeout: 900
           SingleSignOn: false
-          TrustToken: 'Guest22__Aa'
+          TrustToken: Guest22__Aa
           UserSpec: ''
         AvailableInSiebelMobile: false
         EAISOAPMaxRetry: 0
@@ -180,8 +180,8 @@ sai_quantum:
           SessionTokenMaxAge: 2880
           SessionTokenTimeout: 900
           SingleSignOn: true
-          TrustToken: 'Guest22__Aa'
-          UserSpec: 'SBL_REMOTE_USER'
+          TrustToken: Guest22__Aa
+          UserSpec: SBL_REMOTE_USER
         AvailableInSiebelMobile: false
         EAISOAPMaxRetry: 0
         EAISOAPNoSessInPref: false
@@ -207,8 +207,8 @@ sai_quantum:
           SessionTokenMaxAge: 2880
           SessionTokenTimeout: 900
           SingleSignOn: true
-          TrustToken: 'Guest22__Aa'
-          UserSpec: 'SBL_REMOTE_USER'
+          TrustToken: Guest22__Aa
+          UserSpec: SBL_REMOTE_USER
         AvailableInSiebelMobile: false
         EAISOAPMaxRetry: 0
         EAISOAPNoSessInPref: false
@@ -294,14 +294,15 @@ sai_quantum:
         RESTAuthenticationProperties:
           AnonPassword: Guest22__Aa
           AnonUserName: GUESTCST
-          AuthenticationType: OAuth
-          ClientId: '35dcb3008fff4eb093a28b6524e0e147'
-          ClientSecret: 'idcscs-c4c5c110-d472-4e63-93dc-b09b1effc7bc'
-          OAuthEndPoint: 'https://idcs-3d129057fdf94349a1161fbd8e0d03bc.identity.oraclecloud.com:443/oauth2/v1/introspect'
+          AuthenticationType: Basic
+          ClientId: ''
+          ClientSecret: ''
+          OAuthEndPoint: ''
           SessKeepAlive: 120
-          TrustToken: Guest22__Aa
+          TrustToken: ''
           UserSpec: ''
-          ValidateCertificate: false
+          CustomSubjectField: ''
+          EnableAnonAccess: true
         RESTResourceParamList: []
       RESTInBoundResource: []
       RESTOutBound:
@@ -337,8 +338,12 @@ sai_quantum:
         MaxQueryStringLength: -1
         SeedFile: ''
         SessionMonitor: false
+      GatewayIdentity:
+        GatewayHost: ''
+        GatewayPort: ''
+        AuthToken: ''
     Profile:
       AccessPermission: ReadWrite
-      LastUpdated: 2021/12/21 11:14:54
+      LastUpdated: 2026/12/08 02:34:05
       ProfileName: ai_ecommunications_greenfield
   replicas: 1
