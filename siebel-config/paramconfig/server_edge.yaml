@@ -180,11 +180,7 @@ server_edge:
             CP_DISP_RUN_STATE: Online
             CT_ALIAS: EAIObjMgr
           parameters:
-          - basic_params:
-            - PA_ALIAS: SecAdptMode
-              PA_VALUE: DBSSO
-            - PA_ALIAS: SecAdptName
-              PA_VALUE: DBSecAdptSSO
+          - basic_params: []
         EAIObjMgrSSO_esn:
           definition:
             CC_ALIAS: EAIObjMgrSSO_esn
