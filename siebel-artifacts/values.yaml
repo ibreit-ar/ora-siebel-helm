@@ -18,16 +18,16 @@ image:
     imagePullPolicy: Always
     registry: iad.ocir.io
     repository: idvw9hrofahp/siebel_repo/cm/base-builder
-    tag: "CM_26.12.0" # {"$imagepolicy": "siebel:cm-siebel-image-policy:tag"}
+    tag: "26.12.CUSTOM.2" # {"$imagepolicy": "siebel:cm-siebel-image-policy:tag"}
   customImageBuilder:
     registry: iad.ocir.io
     repository: idvw9hrofahp/siebel_repo/cm/custom_image_builder
-    tag: "CM_26.12.0" # {"$imagepolicy": "siebel:cm-siebel-image-policy:tag"}
+    tag: "26.12.CUSTOM.2" # {"$imagepolicy": "siebel:cm-siebel-image-policy:tag"}
   siebel:
     base_image: "iad.ocir.io/idvw9hrofahp/siebel_repo/siebel/siebel:26.12-64BIT-full"
     registry: iad.ocir.io
     repository: "idvw9hrofahp/siebel_repo/siebel/siebel"
-    tag: "26.12.CUSTOM.1" # {"$imagepolicy": "siebel:cm-siebel-image-policy:tag"}
+    tag: "26.12.CUSTOM.2" # {"$imagepolicy": "siebel:cm-siebel-image-policy:tag"}
 imageBuilder:
   privileged: false
 securityContext:
