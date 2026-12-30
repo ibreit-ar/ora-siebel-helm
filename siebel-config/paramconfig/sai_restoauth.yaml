@@ -20,7 +20,7 @@ sai_restoauth:
         LogProperties:
           LogLevel: ERROR
         MaxConnections: 20
-        ObjectManager: eaiobjmgr_enu
+        ObjectManager: eaiobjmgrsso_enu
         RESTAuthenticationProperties:
           AnonPassword: Guest22__Aa
           AnonUserName: GUESTCST
