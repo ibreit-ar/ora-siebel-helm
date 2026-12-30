@@ -105,9 +105,9 @@ server_edge:
           parameters:
             - basic_params:
               - PA_ALIAS: SecAdptMode
-                PA_VALUE: DBSSO
+                PA_VALUE: DB
               - PA_ALIAS: SecAdptName
-                PA_VALUE: DBSecAdptSSO
+                PA_VALUE: DBSecAdpt
         EIM:
           definition:
             CC_ALIAS: EIM
